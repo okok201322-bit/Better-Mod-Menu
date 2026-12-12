@@ -1,0 +1,42 @@
+name: Build Better Mod Menu
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+          test -n "$ZIP" || exit 1
+          mkdir extracted
+          unzip "$ZIP" -d extracted
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build mod
+        run: |
+          PROJECT_DIR=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs -r dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR=$(find extracted -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit | xargs -r dirname)
+          fi
+          test -n "$PROJECT_DIR" || exit 1
+          cd "$PROJECT_DIR"
+          gradle build -x test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Better-Mod-Menu-JAR
+          path: extracted/**/build/libs/*.jar
+          if-no-files-found: error
